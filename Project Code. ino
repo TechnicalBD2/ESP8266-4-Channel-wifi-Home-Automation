@@ -1,0 +1,189 @@
+
+#include <Arduino.h>
+#include <ESP8266WiFi.h>
+
+// WiFi Credentials
+const char* ssid = "SmartHome";
+const char* password = "12345678";
+
+// Web Server
+WiFiServer server(80);
+String header;
+
+// Output States
+String output0State = "off";
+String output1State = "off";
+String output2State = "off";
+String output3State = "off";
+
+// GPIO Pin Configuration
+const int output0 = D2; // GPIO4
+const int output1 = D5; // GPIO14
+const int output2 = D6; // GPIO12
+const int output3 = D1; // GPIO5
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(output0, OUTPUT);
+  pinMode(output1, OUTPUT);
+  pinMode(output2, OUTPUT);
+  pinMode(output3, OUTPUT);
+
+  digitalWrite(output0, LOW);
+  digitalWrite(output1, LOW);
+  digitalWrite(output2, LOW);
+  digitalWrite(output3, LOW);
+
+  Serial.print("Connecting to ");
+  Serial.println(ssid);
+
+  WiFi.begin(ssid, password);
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+
+  Serial.println();
+  Serial.println("WiFi connected.");
+  Serial.print("IP Address: ");
+  Serial.println(WiFi.localIP());
+
+  server.begin();
+}
+
+void loop() {
+  WiFiClient client = server.available();
+
+  if (client) {
+    Serial.println("New Client.");
+
+    String currentLine = "";
+    header = "";
+
+    while (client.connected()) {
+      if (client.available()) {
+        char c = client.read();
+        Serial.write(c);
+        header += c;
+
+        if (c == '\n') {
+          if (currentLine.length() == 0) {
+
+            // HTTP Response
+            client.println("HTTP/1.1 200 OK");
+            client.println("Content-type:text/html");
+            client.println("Connection: close");
+            client.println();
+
+            // GPIO 4 Control
+            if (header.indexOf("GET /4/on") >= 0) {
+              output0State = "on";
+              digitalWrite(output0, HIGH);
+            } else if (header.indexOf("GET /4/off") >= 0) {
+              output0State = "off";
+              digitalWrite(output0, LOW);
+            }
+
+            // GPIO 14 Control
+            else if (header.indexOf("GET /14/on") >= 0) {
+              output1State = "on";
+              digitalWrite(output1, HIGH);
+            } else if (header.indexOf("GET /14/off") >= 0) {
+              output1State = "off";
+              digitalWrite(output1, LOW);
+            }
+
+            // GPIO 12 Control
+            else if (header.indexOf("GET /12/on") >= 0) {
+              output2State = "on";
+              digitalWrite(output2, HIGH);
+            } else if (header.indexOf("GET /12/off") >= 0) {
+              output2State = "off";
+              digitalWrite(output2, LOW);
+            }
+
+            // GPIO 5 Control
+            else if (header.indexOf("GET /5/on") >= 0) {
+              output3State = "on";
+              digitalWrite(output3, HIGH);
+            } else if (header.indexOf("GET /5/off") >= 0) {
+              output3State = "off";
+              digitalWrite(output3, LOW);
+            }
+
+            // HTML Web Page
+            client.println("<!DOCTYPE html><html>");
+            client.println("<head>");
+            client.println("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
+            client.println("<link rel=\"icon\" href=\"data:,\">");
+
+            // CSS Styling
+            client.println("<style>");
+            client.println("html {font-family: Helvetica; display: inline-block; margin: 0px auto; text-align: center;}");
+            client.println(".button {background-color: #195B6A; border: none; color: white; padding: 16px 40px; text-decoration: none; font-size: 30px; margin: 2px; cursor: pointer;}");
+            client.println(".button2 {background-color: #77878A;}");
+            client.println("</style>");
+
+            client.println("</head>");
+            client.println("<body>");
+            client.println("<h1>Home Automation</h1>");
+            client.println("<h2>Using Local Web Server</h2>");
+
+            // GPIO 4 Interface
+            client.println("<p>GPIO 4 - State: " + output0State + "</p>");
+
+            if (output0State == "off") {
+              client.println("<p><a href=\"/4/on\"><button class=\"button\">ON</button></a></p>");
+            } else {
+              client.println("<p><a href=\"/4/off\"><button class=\"button button2\">OFF</button></a></p>");
+            }
+
+            // GPIO 14 Interface
+            client.println("<p>GPIO 14 - State: " + output1State + "</p>");
+
+            if (output1State == "off") {
+              client.println("<p><a href=\"/14/on\"><button class=\"button\">ON</button></a></p>");
+            } else {
+              client.println("<p><a href=\"/14/off\"><button class=\"button button2\">OFF</button></a></p>");
+            }
+
+            // GPIO 12 Interface
+            client.println("<p>GPIO 12 - State: " + output2State + "</p>");
+
+            if (output2State == "off") {
+              client.println("<p><a href=\"/12/on\"><button class=\"button\">ON</button></a></p>");
+            } else {
+              client.println("<p><a href=\"/12/off\"><button class=\"button button2\">OFF</button></a></p>");
+            }
+
+            // GPIO 5 Interface
+            client.println("<p>GPIO 5 - State: " + output3State + "</p>");
+
+            if (output3State == "off") {
+              client.println("<p><a href=\"/5/on\"><button class=\"button\">ON</button></a></p>");
+            } else {
+              client.println("<p><a href=\"/5/off\"><button class=\"button button2\">OFF</button></a></p>");
+            }
+
+            client.println("</body></html>");
+            client.println();
+
+            break;
+          } else {
+            currentLine = "";
+          }
+        } else if (c != '\r') {
+          currentLine += c;
+        }
+      }
+    }
+
+    header = "";
+    client.stop();
+
+    Serial.println("Client disconnected.");
+    Serial.println();
+  }
+}
